@@ -21,9 +21,10 @@ if [ -z "${SYMMETRIC_RESIZE_E2E:-}" ]; then
     trap 'rm -rf "$tmp"' EXIT
     extensions=$tmp/data/gnome-shell/extensions
     mkdir -p "$extensions/e2e@symmetric-resize" "$tmp/config/glib-2.0/settings"
-    cp -r "$root/src" "$extensions/$uuid"
+    cp -R "$root/src" "$extensions/$uuid"
     glib-compile-schemas "$extensions/$uuid/schemas"
-    printf '{"uuid": "e2e@symmetric-resize", "name": "E2E", "description": "E2E", "shell-version": ["49", "50", "51"]}\n' >"$extensions/e2e@symmetric-resize/metadata.json"
+    versions=$(sed -n 's/.*"shell-version": \(\[[^]]*\]\).*/\1/p' "$root/src/metadata.json")
+    printf '{"uuid": "e2e@symmetric-resize", "name": "E2E", "description": "E2E", "shell-version": %s}\n' "$versions" >"$extensions/e2e@symmetric-resize/metadata.json"
     printf 'export default class { enable() { global.context.unsafe_mode = true; } disable() {} }\n' >"$extensions/e2e@symmetric-resize/extension.js"
     cat >"$tmp/config/glib-2.0/settings/keyfile" <<EOF
 [org/gnome/shell]
@@ -59,7 +60,6 @@ wait_for() {
 }
 
 gnome-shell --headless --wayland --no-x11 --virtual-monitor 1920x1200 --wayland-display "$display" >"$SYMMETRIC_RESIZE_E2E/shell.log" 2>&1 &
-shell=$!
 trap 'kill $(jobs -p) 2>/dev/null; wait' EXIT
 wait_for 'global.context.unsafe_mode'
 wait_for "Main.extensionManager.lookup('$uuid')?.state === 1"
@@ -192,6 +192,10 @@ for _ in $(seq 600); do
     [ "$(evaluate 'symmetricResizeE2E.done')" = true ] && break
     sleep 0.5
 done
+if [ "$(evaluate 'symmetricResizeE2E.done')" != true ]; then
+    echo "The resize tests timed out." >&2
+    exit 1
+fi
 lines=$(evaluate "symmetricResizeE2E.lines.join('|')")
 lines=${lines#\"}
 printf '%s\n' "${lines%\"}" | tr '|' '\n'

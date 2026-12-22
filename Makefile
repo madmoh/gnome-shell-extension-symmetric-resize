@@ -13,7 +13,7 @@ $(ZIP): $(SOURCES)
 	glib-compile-schemas --strict --dry-run src/schemas
 	mkdir -p dist
 	rm -f $@
-	cd src && zip -qX ../$@ $(SOURCES:src/%=%)
+	bsdtar --format zip -cf $@ -C src $(SOURCES:src/%=%)
 
 checksum: $(ZIP)
 	cd dist && sha256sum $(notdir $(ZIP)) > $(notdir $(ZIP)).sha256
@@ -25,8 +25,8 @@ uninstall:
 	gnome-extensions uninstall $(UUID)
 
 lint:
-	node --check src/extension.js
-	node --check src/prefs.js
+	bun build --no-bundle src/extension.js >/dev/null
+	bun build --no-bundle src/prefs.js >/dev/null
 	bash -n tests/e2e.sh
 
 e2e:
